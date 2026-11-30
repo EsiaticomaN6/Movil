@@ -3841,7 +3841,7 @@ function _nativeLoop(det, errs) {
   det.detect(_natVid)
     .then(function(res) {
       if (!_running || _done) return;
-      if (res && res[0] && res[0].rawValue) _vote(res[0].rawValue);
+      if (res && res[0] && res[0].rawValue) _vote(res[0].rawValue, true);
       _ticker = setTimeout(function(){ _nativeLoop(det, 0); }, 150);
     })
     .catch(function(){
@@ -3892,12 +3892,13 @@ function _initQuagga() {
         width:  { ideal: 1280 },
         height: { ideal: 720 },
       },
+      area: { top: '20%', right: '5%', left: '5%', bottom: '20%' },
     },
     numOfWorkers: 0,
-    frequency: 5,
-    decoder: { readers: ['ean_reader','code_128_reader'], multiple: false },
+    frequency: 10,
+    decoder: { readers: ['ean_reader','ean_8_reader','upc_reader','code_128_reader'], multiple: false },
     locate: true,
-    locator: { patchSize: 'large', halfSample: false },
+    locator: { patchSize: 'medium', halfSample: true },
   }, function(err) {
     if (err) { _cameraError(err); return; }
     _running = true;
@@ -3911,19 +3912,28 @@ function _initQuagga() {
     var decoded = (r.codeResult.decodedCodes || []).filter(function(d){ return typeof d.error==='number'; });
     if (decoded.length) {
       var avg = decoded.reduce(function(s,d){ return s+d.error; },0)/decoded.length;
-      if (avg > 0.25) return;
+      if (avg > 0.30) return;
     }
     _vote(code);
   });
 }
 
 /* ══ VOTACIÓN ════════════════════════════════════════ */
-function _vote(code) {
+function _validCode(c) {
+  if (!/^\d+$/.test(c)) return c.length >= 6; // code128/39 alfanumérico
+  if (c.length !== 13 && c.length !== 12 && c.length !== 8) return false;
+  var d = c.split('').map(Number), chk = d.pop(), sum = 0;
+  for (var i = d.length - 1, k = 0; i >= 0; i--, k++) sum += d[i] * (k % 2 === 0 ? 3 : 1);
+  return ((10 - sum % 10) % 10) === chk;
+}
+function _vote(code, fromNative) {
   if (_done) return;
-  Object.keys(_votes).forEach(function(k){ if(k!==code) _votes[k]=0; });
-  _votes[code] = (_votes[code]||0) + 1;
-  _setStatus('Leyendo… (' + _votes[code] + '/' + VOTES + ')');
-  if (_votes[code] >= VOTES) {
+  code = String(code);
+  if (!_validCode(code)) return;           // descarta lecturas con dígito verificador malo
+  _votes[code] = (_votes[code] || 0) + 1;  // no se reinicia por lecturas intermedias
+  var need = 2;
+  _setStatus('Leyendo… (' + Math.min(_votes[code], need) + '/' + need + ')');
+  if (_votes[code] >= need) {
     _done = true;
     if (navigator.vibrate) navigator.vibrate(80);
     _stop();
