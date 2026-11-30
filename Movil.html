@@ -2698,8 +2698,8 @@ function filterInventory() {
       <td style="font-family:'JetBrains Mono',monospace;font-size:11px;white-space:nowrap">${p.expiry||'—'}</td>
       <td><span class="stock-badge ${ss}">${sv}</span></td>
       <td style="white-space:nowrap">
-        <button onclick="openEditProduct(${p.id})" style="background:none;border:none;font-size:17px;cursor:pointer;padding:3px 5px;border-radius:6px;transition:background .1s" title="Editar" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='none'">✏️</button>
-        <button onclick="ctxTargetId=${p.id};ctxDelete()" style="background:none;border:none;font-size:17px;cursor:pointer;padding:3px 5px;border-radius:6px;transition:background .1s" title="Eliminar" onmouseover="this.style.background='#fee2e2'" onmouseout="this.style.background='none'">🗑️</button>
+        <button onclick="openEditProduct(${JSON.stringify(p.id).replace(/"/g,'&quot;')})" style="background:none;border:none;font-size:17px;cursor:pointer;padding:3px 5px;border-radius:6px;transition:background .1s" title="Editar" onmouseover="this.style.background='#f0f0f0'" onmouseout="this.style.background='none'">✏️</button>
+        <button onclick="ctxTargetId=${JSON.stringify(p.id).replace(/"/g,'&quot;')};ctxDelete()" style="background:none;border:none;font-size:17px;cursor:pointer;padding:3px 5px;border-radius:6px;transition:background .1s" title="Eliminar" onmouseover="this.style.background='#fee2e2'" onmouseout="this.style.background='none'">🗑️</button>
       </td>
     </tr>`;
   }).join('');
@@ -2922,7 +2922,7 @@ function ctxEdit() {
 
 function ctxAddStock() {
   document.getElementById('ctx-menu').classList.remove('active');
-  const prod = products.find(p => p.id === ctxTargetId);
+  const prod = products.find(p => String(p.id) === String(ctxTargetId));
   if (!prod) return;
   const qty = prompt(`¿Cuántas unidades agregar a "${prod.name}"? (stock actual: ${prod.stock})`);
   if (!qty || isNaN(qty)) return;
@@ -2934,20 +2934,20 @@ function ctxAddStock() {
 
 function ctxViewHistory() {
   document.getElementById('ctx-menu').classList.remove('active');
-  const prod = products.find(p => p.id === ctxTargetId);
-  const related = sales.filter(s => s.items.some(i => i.id === ctxTargetId));
+  const prod = products.find(p => String(p.id) === String(ctxTargetId));
+  const related = sales.filter(s => s.items.some(i => String(i.id) === String(ctxTargetId)));
   const info = related.length
-    ? related.map(s=>`${s.ticketNum} · ${new Date(s.date).toLocaleDateString('es-MX')} · -${s.items.find(i=>i.id===ctxTargetId).qty}`).join('\n')
+    ? related.map(s=>`${s.ticketNum} · ${new Date(s.date).toLocaleDateString('es-MX')} · -${s.items.find(i=>String(i.id)===String(ctxTargetId)).qty}`).join('\n')
     : 'Sin movimientos registrados';
   alert(`Movimientos de ${prod?.name||'producto'}:\n\n${info}`);
 }
 
 function ctxDelete() {
   document.getElementById('ctx-menu').classList.remove('active');
-  const prod = products.find(p => p.id === ctxTargetId);
+  const prod = products.find(p => String(p.id) === String(ctxTargetId));
   if (!prod) return;
   if (confirm(`¿Eliminar "${prod.name}"? Esta acción no se puede deshacer.`)) {
-    products = products.filter(p => p.id !== ctxTargetId);
+    products = products.filter(p => String(p.id) !== String(ctxTargetId));
     save('products', products);
     renderInventory();
     showToast('🗑️ Producto eliminado');
@@ -2987,8 +2987,12 @@ function openAddProduct() {
 
 function openEditProduct(id) {
   editingProductId = id;
-  const p = products.find(pr => pr.id === id);
+  const p = products.find(pr => String(pr.id) === String(id));
   if (!p) return;
+  if (p.name==null && p.nombre!=null) p.name=p.nombre;
+  if (p.price==null && p.precio!=null) p.price=p.precio;
+  if (p.dept==null && p.categoria!=null) p.dept=p.categoria;
+  if (p.lab==null && p.laboratorio!=null) p.lab=p.laboratorio;
   document.getElementById('pf-title').textContent = '✏️ Editar Producto';
   document.getElementById('pf-sku').value           = p.sku || genSKU(p);
   document.getElementById('pf-barcode').value       = p.barcode||'';
@@ -3036,7 +3040,7 @@ function saveProduct() {
     expiry:         document.getElementById('pf-expiry').value,
   };
   if (editingProductId) {
-    const idx = products.findIndex(p => p.id === editingProductId);
+    const idx = products.findIndex(p => String(p.id) === String(editingProductId));
     products[idx] = { ...products[idx], ...data };
   } else {
     data.id = Date.now();
@@ -3889,12 +3893,12 @@ function _initQuagga() {
       target: document.getElementById('sc-viewport'),
       constraints: {
         facingMode: { ideal: 'environment' },
-        width:  { ideal: 1280 },
-        height: { ideal: 720 },
+        width:  { ideal: 960 },
+        height: { ideal: 540 },
       },
       area: { top: '20%', right: '5%', left: '5%', bottom: '20%' },
     },
-    numOfWorkers: 0,
+    numOfWorkers: (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent) ? 0 : Math.min(2, (navigator.hardwareConcurrency||2))),
     frequency: 10,
     decoder: { readers: ['ean_reader','ean_8_reader','upc_reader','code_128_reader'], multiple: false },
     locate: true,
