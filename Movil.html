@@ -391,7 +391,7 @@ body {
   font-size: 18px; color: var(--text3);
 }
 
-.product-list { max-height: 280px; overflow-y: auto; }
+.product-list { max-height: 280px; overflow-y: auto; overflow-x: hidden; }
 
 .product-row {
   display: flex; align-items: center; justify-content: space-between;
@@ -404,9 +404,9 @@ body {
 
 .product-row:last-child { border-bottom: none; }
 .product-row:hover { background: var(--surface); }
-.product-row-info { flex: 1; }
-.product-row-name { font-weight: 700; font-size: 14px; color: var(--text); }
-.product-row-code { font-size: 11px; color: var(--text3); font-family: 'JetBrains Mono', monospace; }
+.product-row-info { flex: 1; min-width: 0; }
+.product-row-name { font-weight: 700; font-size: 14px; color: var(--text); overflow-wrap: anywhere; word-break: break-word; line-height: 1.25; }
+.product-row-code { font-size: 11px; color: var(--text3); font-family: 'JetBrains Mono', monospace; overflow-wrap: anywhere; }
 .product-row-price { font-weight: 800; font-size: 15px; color: var(--accent); }
 .product-row-stock { font-size: 11px; color: var(--text3); text-align: right; }
 
@@ -420,6 +420,7 @@ body {
   font-size: 13px; font-weight: 700;
   cursor: pointer;
   margin-left: 12px;
+  flex-shrink: 0;
   transition: filter .15s;
 }
 .add-btn:hover { filter: brightness(1.1); }
@@ -2283,20 +2284,20 @@ function searchProducts(q) {
         <div class="product-row-name">${p.name}</div>
         <div class="product-row-code">${p.barcode||''} · ${p.lab||''}</div>
       </div>
-      <div style="text-align:right">
+      <div style="text-align:right;flex-shrink:0;margin-left:8px">
         <div class="product-row-price">$${(p.price||0).toFixed(2)}</div>
         <div class="product-row-stock">Stock: ${p.stock}</div>
       </div>
-      <button class="add-btn" onclick="addToCart(${p.id})" ${p.stock<=0?'disabled style="background:var(--text3)"':''}>
+      <button class="add-btn" onclick="addToCart(${JSON.stringify(p.id).replace(/"/g,'&quot;')})" ${p.stock<=0?'disabled style="background:var(--text3)"':''}>
         ${p.stock<=0?'Sin stock':'+'}
       </button>
     </div>`).join('');
 }
 
 function addToCart(pid) {
-  const prod = products.find(p => p.id === pid);
+  const prod = products.find(p => String(p.id) === String(pid));
   if (!prod || prod.stock <= 0) return;
-  const existing = cart.find(c => c.id === pid);
+  const existing = cart.find(c => String(c.id) === String(pid));
   if (existing) {
     if (existing.qty < prod.stock) existing.qty++;
     else { showToast('⚠️ Stock máximo alcanzado'); return; }
@@ -3115,7 +3116,7 @@ function consultaSearch(q) {
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex-shrink:0">
           <div style="font-size:22px;font-weight:800;color:var(--accent)">${fmt(p.price||0)}</div>
           <button
-            onclick="addToCartFromConsulta(${p.id})"
+            onclick="addToCartFromConsulta(${JSON.stringify(p.id).replace(/\"/g,'&quot;')})"
             ${p.stock<=0 ? 'disabled' : ''}
             style="background:${p.stock<=0?'var(--text3)':'var(--green)'};color:#fff;border:none;border-radius:10px;padding:8px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:${p.stock<=0?'not-allowed':'pointer'};white-space:nowrap;transition:filter .15s"
           >🛒 ${p.stock<=0?'Sin stock':'+ Al ticket'}</button>
@@ -3128,7 +3129,7 @@ function consultaSearch(q) {
 function addToCartFromConsulta(pid) {
   addToCart(pid);
   // Show cart count feedback
-  const btn = document.querySelector(`[onclick="addToCartFromConsulta(${pid})"]`);
+  const btn = [...document.querySelectorAll('[onclick^="addToCartFromConsulta("]')].find(b => b.getAttribute('onclick') === 'addToCartFromConsulta(' + JSON.stringify(pid) + ')');
   if (btn) {
     btn.textContent = '✅ Agregado';
     setTimeout(() => { btn.textContent = '🛒 + Al ticket'; }, 1500);
